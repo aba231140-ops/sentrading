@@ -222,9 +222,7 @@
 
     const div = document.createElement('div');
     div.className = 'pos';
-    div.innerHTML = `
-      <span>\( {pos.sym.toUpperCase()} ( \){pos.qty})</span>
-      <span class="\( {colorClass}"> \){value.toFixed(2)} $ (${change}%)</span>
+    div.innerHTML = "<span>" + pos.sym.toUpperCase() + " (" + pos.qty + ")</span><span class=\"" + colorClass + "\">" + value.toFixed(2) + " $ (" + change + "%)</span>";
     `;
     container.appendChild(div);
   }
