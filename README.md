@@ -1,0 +1,2 @@
+# sentrading
+Plateforme de trading 
