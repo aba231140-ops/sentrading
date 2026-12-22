@@ -110,12 +110,15 @@
     }
   });
 
-  async function signup() {
-    try {
-      await auth.createUserWithEmailAndPassword(email.value, pass.value);
-    } catch (e) {
-      authMsg.innerText = e.message;
-    }
+  async function login() {
+  try {
+    await auth.signInWithEmailAndPassword(
+      document.getElementById('email').value,
+      document.getElementById('pass').value
+    );
+  } catch (e) {
+    document.getElementById('authMsg').innerText = e.message;
+  }
   }
 
   async function login() {
