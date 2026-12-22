@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentrading</title>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: #1A1612; color: #F4EFE6; min-height: 100vh; }
+    header { background: #B8432F; padding: 16px; text-align: center; font-size: 22px; font-weight: bold; }
+    #app { max-width: 480px; margin: 0 auto; padding: 16px; }
+    .card { background: #2a2420; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+    input, button, select { width: 100%; padding: 14px; margin: 8px 0; border-radius: 8px; border: none; font-size: 16px; }
+    input, select { background: #3a342e; color: #F4EFE6; }
+    button { background: #B8432F; color: white; font-weight: bold; }
+    .row { display: flex; gap: 12px; }
+    .row > div { flex: 1; }
+    .pos { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #3a342e; }
+    .green { color: #4caf50; }
+    .red { color: #f44336; }
+    small { color: #6F675E; font-size: 13px; }
+    h2 { margin-top: 4px; }
+    #authMsg { margin-top: 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>📈 Sentrading</header>
+
+<div id="app">
+  <!-- Connexion -->
+  <div id="authBox" class="card">
+    <h3>Connexion / Inscription</h3>
+    <input id="email" type="email" placeholder="Email">
+    <input id="pass" type="password" placeholder="Mot de passe">
+    <button onclick="signup()">Créer un compte</button>
+    <button onclick="login()">Se connecter</button>
+    <p id="authMsg" class="red"></p>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="dash" style="display:none;">
+    <div class="card">
+      <div class="row">
+        <div>
+          <small>Solde disponible</small>
+          <h2 id="balance">0 $</h2>
+        </div>
+        <div>
+          <small>Valeur totale</small>
+          <h2 id="total">0 $</h2>
+        </div>
+      </div>
+      <button onclick="logout()">Déconnexion</button>
+    </div>
+
+    <div class="card">
+      <h3>Acheter</h3>
+      <select id="market">
+        <option value="crypto">Crypto</option>
+        <option value="stock">Action</option>
+      </select>
+      <input id="symbol" placeholder="Ex: bitcoin, ethereum, AAPL, TSLA">
+      <input id="qty" type="number" placeholder="Quantité" step="any">
+      <button onclick="buy()">Acheter</button>
+      <p id="priceInfo"></p>
+    </div>
+
+    <div class="card">
+      <h3>Mes positions</h3>
+      <div id="positions"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCF8Xu-XjIvGJACvGcq9EX64dlJcsyDZRM",
+    authDomain: "gsb-groupe.firebaseapp.com",
+    projectId: "gsb-groupe",
+    storageBucket: "gsb-groupe.firebasestorage.app",
+    messagingSenderId: "435358681053",
+    appId: "1:435358681053:web:45093b815add32bbba1834",
+    measurementId: "G-PF8CSN4ZJS"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  let user = null;
+  let wallet = { balance: 10000, positions: [] };
+
+  auth.onAuthStateChanged(async (u) => {
+    if (u) {
+      user = u;
+      document.getElementById('authBox').style.display = 'none';
+      document.getElementById('dash').style.display = 'block';
+      await loadWallet();
+      render();
+    } else {
+      document.getElementById('authBox').style.display = 'block';
+      document.getElementById('dash').style.display = 'none';
+    }
+  });
+
+  async function signup() {
+    try {
+      await auth.createUserWithEmailAndPassword(email.value, pass.value);
+    } catch (e) {
+      authMsg.innerText = e.message;
+    }
+  }
+
+  async function login() {
+    try {
+      await auth.signInWithEmailAndPassword(email.value, pass.value);
+    } catch (e) {
+      authMsg.innerText = e.message;
+    }
+  }
+
+  function logout() {
+    auth.signOut();
+  }
+
+  async function loadWallet() {
+    const ref = db.collection('users').doc(user.uid);
+    const snap = await ref.get();
+    if (snap.exists) {
+      wallet = snap.data();
+    } else {
+      await ref.set(wallet);
+    }
+  }
+
+  async function saveWallet() {
+    await db.collection('users').doc(user.uid).set(wallet);
+  }
+
+  async function getPrice(symbol, market) {
+    try {
+      if (market === 'crypto') {
+        const res = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${symbol.toLowerCase()}&vs_currencies=usd`);
+        const data = await res.json();
+        return data[symbol.toLowerCase()]?.usd || null;
+      } else {
+        const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${symbol.toUpperCase()}?interval=1d&range=1d`);
+        const data = await res.json();
+        return data.chart.result[0].meta.regularMarketPrice;
+      }
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function buy() {
+    const symbol = document.getElementById('symbol').value.trim();
+    const market = document.getElementById('market').value;
+    const qty = parseFloat(document.getElementById('qty').value);
+
+    if (!symbol || !qty || qty <= 0) {
+      priceInfo.innerText = "Remplis le symbole et la quantité";
+      return;
+    }
+
+    const price = await getPrice(symbol, market);
+    if (!price) {
+      priceInfo.innerText = "Symbole introuvable";
+      return;
+    }
+
+    const cost = price * qty;
+    if (cost > wallet.balance) {
+      priceInfo.innerText = "Solde insuffisant";
+      return;
+    }
+
+    wallet.balance -= cost;
+
+    const existing = wallet.positions.find(p => p.sym === symbol.toLowerCase());
+    if (existing) {
+      const totalQty = existing.qty + qty;
+      existing.avg = ((existing.avg * existing.qty) + (price * qty)) / totalQty;
+      existing.qty = totalQty;
+    } else {
+      wallet.positions.push({
+        sym: symbol.toLowerCase(),
+        qty: qty,
+        avg: price,
+        market: market
+      });
+    }
+
+    await saveWallet();
+    priceInfo.innerText = `Acheté ${qty} ${symbol.toUpperCase()} à ${price.toFixed(2)} $`;
+    render();
+  }
+
+  async function render() {
+    balance.innerText = wallet.balance.toFixed(2) + " $";
+    let total = wallet.balance;
+    positions.innerHTML = "";
+
+    for (const pos of wallet.positions) {
+      const currentPrice = await getPrice(pos.sym, pos.market);
+      if (!currentPrice) continue;
+
+      const value = currentPrice * pos.qty;
+      total += value;
+      const change = ((currentPrice - pos.avg) / pos.avg * 100).toFixed(2);
+      const color = change >= 0 ? "green" : "red";
+
+      positions.innerHTML += `
+        <div class="pos">
+          <span>\( {pos.sym.toUpperCase()} ( \){pos.qty})</span>
+          <span class="\( {color}"> \){value.toFixed(2)} $ (${change}%)</span>
+        </div>
+      `;
+    }
+    total.innerText = total.toFixed(2) + " $";
+  }
+</script>
+
+</body>
+</html>
