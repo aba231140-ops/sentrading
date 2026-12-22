@@ -204,29 +204,30 @@
   }
 
   async function render() {
-    balance.innerText = wallet.balance.toFixed(2) + " $";
-    let total = wallet.balance;
-    positions.innerHTML = "";
+  document.getElementById('balance').innerText = wallet.balance.toFixed(2) + " $";
 
-    for (const pos of wallet.positions) {
-      const currentPrice = await getPrice(pos.sym, pos.market);
-      if (!currentPrice) continue;
+  let total = wallet.balance;
+  const container = document.getElementById('positions');
+  container.innerHTML = "";
 
-      const value = currentPrice * pos.qty;
-      total += value;
-      const change = ((currentPrice - pos.avg) / pos.avg * 100).toFixed(2);
-      const color = change >= 0 ? "green" : "red";
+  for (const pos of wallet.positions) {
+    const currentPrice = await getPrice(pos.sym, pos.market);
+    if (!currentPrice) continue;
 
-      positions.innerHTML += `
-        <div class="pos">
-          <span>\( {pos.sym.toUpperCase()} ( \){pos.qty})</span>
-          <span class="\( {color}"> \){value.toFixed(2)} $ (${change}%)</span>
-        </div>
-      `;
-    }
-    total.innerText = total.toFixed(2) + " $";
+    const value = currentPrice * pos.qty;
+    total += value;
+
+    const change = ((currentPrice - pos.avg) / pos.avg * 100).toFixed(2);
+    const colorClass = change >= 0 ? "green" : "red";
+
+    const div = document.createElement('div');
+    div.className = 'pos';
+    div.innerHTML = `
+      <span>\( {pos.sym.toUpperCase()} ( \){pos.qty})</span>
+      <span class="\( {colorClass}"> \){value.toFixed(2)} $ (${change}%)</span>
+    `;
+    container.appendChild(div);
   }
-</script>
 
-</body>
-</html>
+  document.getElementById('total').innerText = total.toFixed(2) + " $";
+  }
